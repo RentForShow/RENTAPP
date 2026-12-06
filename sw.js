@@ -1,7 +1,7 @@
 // Service worker de "RentApp": deja la app y sus librerías guardadas para poder
 // abrirla sin conexión (por ejemplo, en un almacén sin cobertura).
-const C = 'rentapp-v8';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const C = 'rentapp-v9';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'favicon-48.png'];
 const CDN = [
   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js',
   'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',

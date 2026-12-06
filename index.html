@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1B1F27">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>RentApp</title>
 <meta name="application-name" content="RentApp">
 <meta name="apple-mobile-web-app-title" content="RentApp">
@@ -332,7 +333,7 @@ button.chip{font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 /* ============ Conexión con tu base de datos ============ */
-const APP_VERSION = 'V1.35';   // siguiente: V1.36, V1.37…
+const APP_VERSION = 'V1.37';   // siguiente: V1.38, V1.39…
 // Cómo llamas a los shows (Más > Ajustes de la app): Show / Bolo / Evento… Todas las opciones son masculinas y el plural lleva «s».
 const W = {s:'show', p:'shows', S:'Show', P:'Shows'};
 const capFirst = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : x;
@@ -581,7 +582,7 @@ function navHTML(){
 
 let lastKey = '';
 function tabBody(tab, v){
-  if (tab === 'today') return todayView();
+  if (tab === 'today') return v === 'tasks' ? tasksView() : todayView();
   if (tab === 'material') return v === 'model' ? modelView(S.view.id) : v === 'kit' ? kitView(S.view.id) : v === 'repairs' ? repairsView() : v === 'labels' ? labelsView() : v === 'avail' ? availView() : v === 'retired' ? retiredView() : v === 'profit' ? profitView() : materialList();
   if (tab === 'shows') return v === 'van' ? vanView(S.view.id) : v === 'load' ? loadView(S.view.id) : (v === 'project' && !whMode()) ? projectView(S.view.id) : showsList();
   if (tab === 'scan') return scanView();
@@ -4089,7 +4090,7 @@ function moreView(){
   if (whMode()) return whMoreView();
   const l = lastBackup(), al = maintAlerts();
   return bar('Más')
-    + `<div class="actions"><button class="btn" onclick="openSearch()">Buscar en todo</button><button class="btn" onclick="openNotes()">Notas y recordatorios${S.notes.some(n => !n.done) ? ' (' + S.notes.filter(n => !n.done).length + ')' : ''}</button></div>`
+    + `<div class="actions"><button class="btn" onclick="openSearch()">Buscar en todo</button><button class="btn" onclick="openNotes()">Tareas${taskCount() ? ' (' + taskCount() + ')' : ''}</button></div>`
     + incidenceCard()
     + (al.length ? `<div class="group">Avisos</div><div class="actions"><button class="btn" style="color:var(--warn)" onclick="openAlerts()">Mantenimiento: ${al.length} aviso${al.length === 1 ? '' : 's'}</button>${repairCount() ? repairBtn() : ''}</div>` : (repairCount() ? `<div class="group">Reparaciones</div><div class="actions">${repairBtn()}</div>` : ''))
     + moSec('mo:cli', `${W.P}, clientes y cobros`, `<div class="actions"><button class="btn" onclick="openView('clients','')">Clientes (${S.clients.length})</button><button class="btn" onclick="go('techs')">Técnicos (${S.techs.length})</button><button class="btn" onclick="openPayments()">${esc(payHeadline())}</button><button class="btn" onclick="openBusiness()">Datos del negocio y presupuesto</button><button class="btn" onclick="openDurationPricing()">Tarifa por duración</button><button class="btn" onclick="openContractEditor()">Contrato (plantilla)</button><button class="btn" onclick="openMsgTemplates()">Plantillas de mensajes</button></div>`)
@@ -5065,33 +5066,65 @@ function noteRow(n){
 let NOTE_REF = null;
 function openNote(ref){
   NOTE_REF = ref || null; const lab = ref ? noteRefLabel({ref_type:ref.t, ref_id:ref.id}) : '';
-  openModal(`<h2>Nueva nota</h2>${lab ? `<div class="sub">Enlazada a: <b>${esc(lab)}</b></div>` : ''}
-    <label for="nt-text">Qué quieres recordar</label><textarea id="nt-text" style="min-height:80px" placeholder="Ej. Llamar al cliente para confirmar el rider"></textarea>
+  openModal(`<h2>Nueva tarea</h2>${lab ? `<div class="sub">Enlazada a: <b>${esc(lab)}</b></div>` : ''}
+    <label for="nt-text">Qué hay que hacer</label><textarea id="nt-text" style="min-height:80px" placeholder="Ej. Llamar al cliente para confirmar el rider"></textarea>
     <label for="nt-due">Fecha (opcional)</label><input id="nt-due" type="date">
     <div class="legend compact" style="margin:6px 0"><button type="button" class="chip" onclick="ntDue(0)">Hoy</button><button type="button" class="chip" onclick="ntDue(1)">Mañana</button><button type="button" class="chip" onclick="ntDue(7)">En una semana</button><button type="button" class="chip" onclick="ntDue(null)">Sin fecha</button></div>
-    <button class="btn primary block" style="margin-top:8px" onclick="saveNote()">Guardar nota</button><button class="btn block" onclick="closeModal()">Cancelar</button>`);
+    <button class="btn primary block" style="margin-top:8px" onclick="saveNote()">Guardar tarea</button><button class="btn block" onclick="closeModal()">Cancelar</button>`);
   setTimeout(() => { const t = $('#nt-text'); if (t) t.focus(); }, 50);
 }
 function ntDue(d){ const i = $('#nt-due'); if (!i) return; if (d == null){ i.value = ''; return; } const x = new Date(); x.setDate(x.getDate() + d); i.value = toLocalInput(x.toISOString()).slice(0, 10); }
 async function saveNote(){
-  const text = $('#nt-text').value.trim(); if (!text) return toast('Escribe la nota', true);
+  const text = $('#nt-text').value.trim(); if (!text) return toast('Escribe la tarea', true);
   await db(sb.from('notes').insert(Object.assign({text, due_date:$('#nt-due').value || null}, NOTE_REF ? {ref_type:NOTE_REF.t, ref_id:NOTE_REF.id} : {})));
-  closeModal(); await loadAll(false); render(); toast('Nota guardada');
+  closeModal(); await loadAll(false); render(); toast('Tarea guardada');
 }
-async function toggleNote(id, done){ await db(sb.from('notes').update({done, done_at:done ? new Date().toISOString() : null}).eq('id', id)); await loadAll(false); if ($('#modal').classList.contains('open') && $('#sheet').querySelector('[data-notes]')) openNotes(); render(); }
-async function delNote(id){ await db(sb.from('notes').delete().eq('id', id)); await loadAll(false); openNotes(); render(); }
-function openNotes(showDone){
-  const op = notesOpen(), dn = S.notes.filter(n => n.done).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
-  const grp = (t, arr) => arr.length ? `<div class="group" style="margin:12px 0 6px">${t} (${arr.length})</div><div class="list" style="margin:0">${arr.map(noteRow).join('')}</div>` : '';
-  openModal(`<div data-notes="1"><h2>Notas y recordatorios</h2>${op.length || dn.length ? '' : '<div class="empty" style="margin:20px 0">No hay notas. Escribe lo que no quieras olvidar y, si quieres, ponle fecha.</div>'}
-    ${grp('Vencidas', op.filter(n => noteDue(n) != null && noteDue(n) < 0))}${grp('Hoy', op.filter(n => noteDue(n) === 0))}${grp('Próximas', op.filter(n => noteDue(n) != null && noteDue(n) > 0))}${grp('Sin fecha', op.filter(n => noteDue(n) == null))}
-    ${dn.length ? `<div class="actions" style="margin-top:10px"><button class="btn small" onclick="openNotes(${!showDone})">${showDone ? 'Ocultar' : 'Ver'} hechas (${dn.length})</button></div>` : ''}
-    ${showDone ? `<div class="list" style="margin:8px 0 0">${dn.slice(0, 30).map(n => `<div class="row urow"><div class="grow"><div class="sub" style="text-decoration:line-through">${esc(n.text)}</div></div><button class="btn small" onclick="toggleNote('${n.id}',false)">Reabrir</button><button class="btn small" aria-label="Borrar nota" onclick="delNote('${n.id}')">✕</button></div>`).join('')}</div>` : ''}
-    <button class="btn primary block" style="margin-top:12px" onclick="openNote()">+ Nueva nota</button><button class="btn block" onclick="closeModal()">Cerrar</button></div>`);
+async function toggleNote(id, done){ await db(sb.from('notes').update({done, done_at:done ? new Date().toISOString() : null}).eq('id', id)); await loadAll(false); render(); }
+async function delNote(id){ await db(sb.from('notes').delete().eq('id', id)); await loadAll(false); render(); }
+// ---- TAREAS: lo que escribes tú + lo roto, incompleto y por reponer (se genera solo) ----
+function openNotes(){ closeModal(); go('today'); openView('tasks', ''); }
+function taskAuto(){
+  const rep = S.units.filter(u => u.status === 'repair'), bulkRep = S.models.filter(m => m.is_bulk && bulkRepair(m) > 0),
+        incU = incompleteUnits().filter(u => u.status !== 'repair').sort(unitCmp), incK = S.kits.filter(k => k.missing_note),
+        low = S.models.filter(lowStock), al = maintAlerts().filter(a => a.u && /^(Revisión|Lámpara)/.test(a.text));      // solo revisiones y lámparas: lo roto, incompleto y por reponer ya sale por su cuenta
+  return {rep, bulkRep, incU, incK, low, al, n:rep.length + bulkRep.length + incU.length + incK.length + low.length + al.length};
+}
+const taskCount = () => notesOpen().length + taskAuto().n;
+async function addTask(){
+  const i = $('#tk-text'), text = (i ? i.value : '').trim(); if (!text) return toast('Escribe la tarea', true);
+  await db(sb.from('notes').insert({text, due_date:($('#tk-due') || {}).value || null}));
+  S.tkDraft = ''; await loadAll(false); render(); toast('Tarea añadida');
+  setTimeout(() => { const t = $('#tk-text'); if (t) t.focus(); }, 50);
+}
+function tkDue(d){ const i = $('#tk-due'); if (!i) return; if (d == null){ i.value = ''; return; } const x = new Date(); x.setDate(x.getDate() + d); i.value = toLocalInput(x.toISOString()).slice(0, 10); }
+function tasksView(){
+  const A = taskAuto(), op = notesOpen(), dn = S.notes.filter(n => n.done).sort((a, b) => String(b.done_at).localeCompare(String(a.done_at)));
+  const grp = (t, arr) => arr.length ? `<div class="group" style="margin:12px 18px 6px">${t} (${arr.length})</div><div class="list" style="margin:0 16px">${arr.map(noteRow).join('')}</div>` : '';
+  const manual = `<div class="group">Mis tareas${op.length ? ` (${op.length})` : ''}</div>
+    <div class="pad"><div style="display:flex;gap:8px"><input id="tk-text" type="text" maxlength="200" placeholder="Escribe una tarea pendiente" aria-label="Nueva tarea" value="${esc(S.tkDraft || '')}" oninput="S.tkDraft=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();addTask()}" style="flex:1"><button class="btn primary" onclick="addTask()">Añadir</button></div>
+      <div class="legend compact" style="margin:8px 0;align-items:center"><button type="button" class="chip" onclick="tkDue(0)">Hoy</button><button type="button" class="chip" onclick="tkDue(1)">Mañana</button><button type="button" class="chip" onclick="tkDue(7)">En una semana</button><button type="button" class="chip" onclick="tkDue(null)">Sin fecha</button><input id="tk-due" type="date" aria-label="Fecha de la tarea" style="width:auto"></div></div>
+    ${op.length ? grp('Vencidas', op.filter(n => noteDue(n) != null && noteDue(n) < 0)) + grp('Hoy', op.filter(n => noteDue(n) === 0)) + grp('Próximas', op.filter(n => noteDue(n) != null && noteDue(n) > 0)) + grp('Sin fecha', op.filter(n => noteDue(n) == null)) : '<div class="empty" style="margin:16px 24px">No tienes tareas pendientes.</div>'}
+    ${dn.length ? `<div class="actions" style="margin-top:10px"><button class="btn small" onclick="S.tkDone=!S.tkDone;render()">${S.tkDone ? 'Ocultar' : 'Ver'} hechas (${dn.length})</button></div>` : ''}
+    ${S.tkDone && dn.length ? `<div class="list" style="margin:8px 16px 0">${dn.slice(0, 30).map(n => `<div class="row urow"><div class="grow"><div class="sub" style="text-decoration:line-through">${esc(n.text)}</div></div><button class="btn small" onclick="toggleNote('${n.id}',false)">Reabrir</button><button class="btn small" aria-label="Borrar tarea" onclick="delNote('${n.id}')">✕</button></div>`).join('')}</div>` : ''}`;
+  const sec = (t, inner) => `<div class="group" style="margin:14px 18px 6px">${t}</div>${inner}`;
+  const incRows = A.incU.map(u => `<div class="row urow">${unitTile(u)}<div class="grow"><b>${esc(unitModelName(u))}</b><div class="sub">${unitSub(u)}</div><div style="margin-top:4px;color:var(--warn);font-weight:600">Falta: ${esc(u.missing_note)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="btn small primary" onclick="markComplete('${u.id}')">Completo</button><button class="btn small" onclick="openUnit('${u.id}')">Ficha</button></div></div>`).join('');
+  const kitRows = A.incK.map(k => `<div class="row urow"><div class="grow"><b class="kit-name">${esc(k.name)}</b><div style="margin-top:4px;color:var(--warn);font-weight:600">Falta: ${esc(k.missing_note)}</div></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="btn small primary" onclick="kitComplete('${k.id}')">Completo</button><button class="btn small" onclick="go('material');openView('kit','${k.id}')">Ficha</button></div></div>`).join('');
+  const lowRows = A.low.map(m => `<div class="row"><div class="grow"><b>${colorDot(m)}${esc(m.name)}</b><div class="sub">Quedan ${m.bulk_stock} · mínimo ${m.min_stock}</div></div><span class="badge inc">Bajo mínimo</span><button class="btn small" onclick="openStock('${m.id}','bought')">He comprado…</button></div>`).join('');
+  const alRows = A.al.map(a => `<div class="row urow tap" onclick="openUnit('${a.u.id}')">${unitTile(a.u)}<div class="grow"><b>${esc(unitModelName(a.u))}</b><div class="sub">${unitSub(a.u)}</div><div style="margin-top:4px;color:var(--warn);font-weight:600">${esc(a.text)}</div></div></div>`).join('');
+  const auto = A.n
+    ? `<div class="group">Por arreglar (${A.n})</div><div class="sub" style="margin:0 18px 6px">Sale solo de lo que está roto, incompleto o por reponer. Al resolverlo, desaparece de aquí.</div>`
+      + ((A.rep.length || A.bulkRep.length) ? sec(`En reparación (${A.rep.length + A.bulkRep.length})`, repairsBodyHtml()) : '')
+      + ((A.incU.length || A.incK.length) ? sec(`Incompletos (${A.incU.length + A.incK.length})`, `<div class="list">${kitRows}${incRows}</div>`) : '')
+      + (A.low.length ? sec(`Por reponer (${A.low.length})`, `<div class="list">${lowRows}</div>`) : '')
+      + (A.al.length ? sec(`Mantenimiento (${A.al.length})`, `<div class="list">${alRows}</div>`) : '')
+    : `<div class="group">Por arreglar</div><div class="empty" style="margin:16px 24px">Todo el material está en orden: nada roto, incompleto ni por reponer.</div>`;
+  return bar('Tareas', {back:true}) + manual + auto;
 }
 function notesHtml(t, id){
   const ns = notesOpen().filter(n => n.ref_type === t && n.ref_id === id);
-  return `<div class="group">Notas y recordatorios${ns.length ? ` (${ns.length})` : ''}</div>${ns.length ? `<div class="list">${ns.map(noteRow).join('')}</div>` : ''}<div class="actions"><button class="btn small" onclick="openNote({t:'${t}',id:'${id}'})">+ Nota</button></div>`;
+  return `<div class="group">Tareas${ns.length ? ` (${ns.length})` : ''}</div>${ns.length ? `<div class="list">${ns.map(noteRow).join('')}</div>` : ''}<div class="actions"><button class="btn small" onclick="openNote({t:'${t}',id:'${id}'})">+ Tarea</button></div>`;
 }
 // ---- pantalla Hoy (90) ----
 function showProgress(p){
@@ -5110,13 +5143,13 @@ function todayView(){
       ${p.status !== 'confirmed' ? `<span class="badge">${esc(PROJ_STATUS[p.status])}</span>` : ''}</div>`; };
   const crew = shows.flatMap(p => S.assigns.filter(a => a.project_id === p.id).map(a => ({a, p, t:techById(a.technician_id)}))).filter(x => x.t).sort((x, y) => new Date(x.a.call_time || x.p.starts_at) - new Date(y.a.call_time || y.p.starts_at)).slice(0, 8);
   const fl = favs().map(favItem).filter(Boolean);
-  return bar('Hoy', {actions:`<button class="btn small" onclick="openSearch()">Buscar</button><button class="btn primary small" onclick="openNote()">+ Nota</button>`})
+  return bar('Hoy', {actions:`<button class="btn small" onclick="openSearch()">Buscar</button><button class="btn primary small" onclick="openNote()">+ Tarea</button>`})
     + `<div class="sub" style="margin:10px 18px 0">${esc(capFirst(new Date().toLocaleDateString('es-ES', {weekday:'long', day:'numeric', month:'long'})))}</div>`
     + (!tourSeen() ? `<div class="info"><b>¿Un paseo rápido por la app?</b><div class="sub">Un minuto para ver dónde está cada cosa.</div><div class="actions" style="margin:8px 0 0"><button class="btn small primary" onclick="openTour(0)">Ver el paseo</button><button class="btn small" onclick="tourDone()">No, gracias</button></div></div>` : '')
-    + `<div class="actions"><button class="btn" onclick="go('scan')">Entrada / Salida</button><button class="btn" onclick="go('shows');openProjectForm()">+ ${esc(W.S)}</button>${S.notes.some(n => !n.done) ? `<button class="btn" onclick="openNotes()">Notas (${S.notes.filter(n => !n.done).length})</button>` : ''}</div>`
+    + `<div class="actions"><button class="btn" onclick="go('scan')">Entrada / Salida</button><button class="btn" onclick="go('shows');openProjectForm()">+ ${esc(W.S)}</button><button class="btn" onclick="openNotes()">Tareas${taskCount() ? ` (${taskCount()})` : ''}</button></div>`
     + (late.length ? `<div class="group" style="color:var(--bad)">Material sin devolver</div><div class="list">${late.map(p => `<div class="row tap" onclick="go('shows');openView('project','${p.id}')"><div class="grow"><b>${esc(p.name)}</b><div class="sub" style="color:var(--bad);font-weight:600">Debía volver el ${esc(fmtD(p.ends_at))} · ${esc(progTxt(p))}</div></div></div>`).join('')}</div>` : '')
     + `<div class="group">${esc(W.P[0].toUpperCase() + W.P.slice(1))} de hoy y de los próximos 7 días</div>${shows.length ? `<div class="list">${shows.map(showRow).join('')}</div>` : `<div class="empty" style="margin:16px 24px">No hay ${esc(W.p)} en los próximos 7 días.</div>`}`
-    + (ns.length ? `<div class="group">Recordatorios</div><div class="list">${ns.slice(0, 5).map(noteRow).join('')}</div>${ns.length > 5 ? `<div class="actions"><button class="btn small" onclick="openNotes()">Ver las ${ns.length}</button></div>` : ''}` : '')
+    + (ns.length ? `<div class="group">Tareas para estos días</div><div class="list">${ns.slice(0, 5).map(noteRow).join('')}</div>${ns.length > 5 ? `<div class="actions"><button class="btn small" onclick="openNotes()">Ver las ${ns.length}</button></div>` : ''}` : '')
     + (crew.length ? `<div class="group">Técnicos de estos días</div><div class="list">${crew.map(x => `<div class="row tap" onclick="go('techs');openView('tech','${x.t.id}')"><div class="grow"><b>${esc(x.t.name)}</b><div class="sub">${esc([x.a.role, x.a.call_time ? 'Llamada ' + dayLabel(x.a.call_time) + ' ' + tdTime(x.a.call_time) : dayLabel(x.p.starts_at)].filter(Boolean).join(' · '))} · ${esc(x.p.name)}</div></div></div>`).join('')}</div>` : '')
     + ((al.length || incidenceStats().total || pay.inv.length) ? `<div class="group">Pendiente</div><div class="actions">${al.length ? `<button class="btn" style="color:var(--warn)" onclick="openAlerts()">Mantenimiento: ${al.length} aviso${al.length === 1 ? '' : 's'}</button>` : ''}${pay.inv.length ? `<button class="btn" onclick="openPayments()">${esc(payHeadline())}</button>` : ''}</div>` : '')
     + (fl.length ? `<div class="group">Favoritos</div><div class="pad"><div class="legend compact">${fl.map(f => `<button type="button" class="chip" onclick="favGo('${f.t}','${f.id}')">★ ${esc(f.label)} <span class="sub">${esc(f.kind)}</span></button>`).join('')}</div></div>` : '')
